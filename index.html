@@ -1,0 +1,966 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
+<meta name="theme-color" content="#0f0f1a"/>
+<meta name="apple-mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
+<meta name="apple-mobile-web-app-title" content="Planlayıcı"/>
+<title>Günlük Planlayıcı</title>
+<link rel="manifest" href="manifest.json"/>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400;600&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet"/>
+<style>
+  :root {
+    --bg: #0f0f1a;
+    --surface: #16162a;
+    --surface2: #1e1e35;
+    --gold: #c8a96e;
+    --gold-dim: rgba(200,169,110,0.15);
+    --gold-glow: rgba(200,169,110,0.35);
+    --text: #e8e2d5;
+    --text-dim: #8a8070;
+    --green: #7ec8a4;
+    --green-dim: rgba(126,200,164,0.15);
+    --red: #e07070;
+    --radius: 16px;
+    --radius-sm: 10px;
+    --font-display: 'Cormorant Garamond', serif;
+    --font-body: 'DM Sans', sans-serif;
+  }
+
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-body);
+    min-height: 100vh;
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    overflow-x: hidden;
+  }
+
+  /* Ambient background */
+  body::before {
+    content:'';
+    position:fixed;
+    top:-30%;
+    left:-20%;
+    width:70vw;
+    height:70vw;
+    background: radial-gradient(circle, rgba(200,169,110,0.07) 0%, transparent 70%);
+    pointer-events:none;
+    z-index:0;
+  }
+  body::after {
+    content:'';
+    position:fixed;
+    bottom:-20%;
+    right:-20%;
+    width:60vw;
+    height:60vw;
+    background: radial-gradient(circle, rgba(126,200,164,0.06) 0%, transparent 70%);
+    pointer-events:none;
+    z-index:0;
+  }
+
+  /* ── HEADER ── */
+  header {
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    background: rgba(15,15,26,0.85);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    padding: env(safe-area-inset-top, 16px) 24px 16px;
+    border-bottom: 1px solid rgba(200,169,110,0.12);
+  }
+  .header-inner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .app-title {
+    font-family: var(--font-display);
+    font-size: 28px;
+    font-weight: 600;
+    color: var(--gold);
+    letter-spacing: 0.02em;
+  }
+  .date-label {
+    font-size: 12px;
+    color: var(--text-dim);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    margin-top: 2px;
+  }
+
+  /* ── NAV ── */
+  nav {
+    position: fixed;
+    bottom: 0;
+    left: 0; right: 0;
+    z-index: 100;
+    background: rgba(22,22,42,0.95);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border-top: 1px solid rgba(200,169,110,0.12);
+    display: flex;
+    padding-bottom: env(safe-area-inset-bottom, 0);
+  }
+  .nav-btn {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    padding: 12px 8px;
+    background: none;
+    border: none;
+    color: var(--text-dim);
+    font-family: var(--font-body);
+    font-size: 10px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: color 0.2s;
+  }
+  .nav-btn.active { color: var(--gold); }
+  .nav-icon { font-size: 20px; line-height:1; }
+
+  /* ── MAIN ── */
+  main {
+    flex: 1;
+    overflow-y: auto;
+    padding: 20px 20px calc(80px + env(safe-area-inset-bottom, 0));
+    position: relative;
+    z-index: 1;
+  }
+
+  /* ── SCREENS ── */
+  .screen { display: none; }
+  .screen.active { display: block; animation: fadeUp 0.3s ease; }
+  @keyframes fadeUp {
+    from { opacity:0; transform: translateY(12px); }
+    to { opacity:1; transform: translateY(0); }
+  }
+
+  /* ── PROGRESS RING ── */
+  .progress-hero {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 24px 0 20px;
+  }
+  .ring-wrap {
+    position: relative;
+    width: 140px;
+    height: 140px;
+  }
+  .ring-wrap svg {
+    transform: rotate(-90deg);
+  }
+  .ring-bg { fill: none; stroke: var(--surface2); stroke-width: 10; }
+  .ring-fg {
+    fill: none;
+    stroke: var(--gold);
+    stroke-width: 10;
+    stroke-linecap: round;
+    stroke-dasharray: 376;
+    stroke-dashoffset: 376;
+    transition: stroke-dashoffset 0.6s cubic-bezier(0.4,0,0.2,1);
+    filter: drop-shadow(0 0 8px var(--gold-glow));
+  }
+  .ring-text {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+  }
+  .ring-pct {
+    font-family: var(--font-display);
+    font-size: 38px;
+    font-weight: 600;
+    color: var(--gold);
+    line-height: 1;
+  }
+  .ring-label {
+    font-size: 10px;
+    color: var(--text-dim);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    margin-top: 4px;
+  }
+  .progress-sub {
+    margin-top: 12px;
+    font-size: 13px;
+    color: var(--text-dim);
+  }
+  .progress-sub span {
+    color: var(--text);
+    font-weight: 500;
+  }
+
+  /* ── CARDS ── */
+  .card {
+    background: var(--surface);
+    border: 1px solid rgba(200,169,110,0.1);
+    border-radius: var(--radius);
+    padding: 18px;
+    margin-bottom: 14px;
+  }
+  .card-title {
+    font-family: var(--font-display);
+    font-size: 18px;
+    font-weight: 600;
+    color: var(--gold);
+    margin-bottom: 14px;
+    letter-spacing: 0.02em;
+  }
+
+  /* ── TASK ITEMS ── */
+  .task-list { display: flex; flex-direction: column; gap: 8px; }
+  .task-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 14px;
+    background: var(--surface2);
+    border-radius: var(--radius-sm);
+    border: 1px solid transparent;
+    transition: border-color 0.2s, background 0.2s;
+    position: relative;
+    overflow: hidden;
+  }
+  .task-item.done {
+    border-color: rgba(126,200,164,0.25);
+    background: rgba(126,200,164,0.06);
+  }
+  .task-item.done::before {
+    content: '';
+    position: absolute;
+    left: 0; top: 0; bottom: 0;
+    width: 3px;
+    background: var(--green);
+    border-radius: 0 2px 2px 0;
+  }
+
+  .task-check {
+    width: 24px;
+    height: 24px;
+    border: 2px solid var(--text-dim);
+    border-radius: 7px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: all 0.2s;
+    background: transparent;
+  }
+  .task-check.checked {
+    background: var(--green);
+    border-color: var(--green);
+    box-shadow: 0 0 12px rgba(126,200,164,0.4);
+  }
+  .task-check.checked::after {
+    content: '✓';
+    color: #0f1a14;
+    font-size: 13px;
+    font-weight: 700;
+  }
+
+  .task-name {
+    flex: 1;
+    font-size: 14px;
+    color: var(--text);
+    transition: color 0.2s, text-decoration 0.2s;
+  }
+  .task-item.done .task-name {
+    color: var(--text-dim);
+    text-decoration: line-through;
+    text-decoration-color: rgba(138,128,112,0.5);
+  }
+
+  .task-delete {
+    background: none;
+    border: none;
+    color: var(--text-dim);
+    font-size: 16px;
+    cursor: pointer;
+    padding: 4px;
+    border-radius: 6px;
+    transition: color 0.2s, background 0.2s;
+    line-height: 1;
+  }
+  .task-delete:hover { color: var(--red); background: rgba(224,112,112,0.1); }
+
+  /* ── ADD TASK ── */
+  .add-row {
+    display: flex;
+    gap: 10px;
+    margin-top: 4px;
+  }
+  .add-input {
+    flex: 1;
+    background: var(--surface2);
+    border: 1px solid rgba(200,169,110,0.2);
+    border-radius: var(--radius-sm);
+    padding: 11px 14px;
+    color: var(--text);
+    font-family: var(--font-body);
+    font-size: 14px;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  .add-input::placeholder { color: var(--text-dim); }
+  .add-input:focus { border-color: var(--gold); }
+
+  .add-btn {
+    background: var(--gold);
+    border: none;
+    border-radius: var(--radius-sm);
+    width: 44px;
+    height: 44px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 22px;
+    color: #0f0f1a;
+    cursor: pointer;
+    font-weight: 700;
+    flex-shrink: 0;
+    transition: transform 0.15s, box-shadow 0.2s;
+    box-shadow: 0 4px 14px var(--gold-glow);
+  }
+  .add-btn:active { transform: scale(0.93); }
+
+  /* ── EMPTY STATE ── */
+  .empty {
+    text-align: center;
+    padding: 24px 0;
+    color: var(--text-dim);
+    font-size: 13px;
+    letter-spacing: 0.04em;
+  }
+  .empty-icon { font-size: 36px; margin-bottom: 10px; display:block; }
+
+  /* ── HISTORY ── */
+  .history-day {
+    background: var(--surface);
+    border: 1px solid rgba(200,169,110,0.1);
+    border-radius: var(--radius);
+    padding: 16px 18px;
+    margin-bottom: 12px;
+  }
+  .history-day-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 10px;
+  }
+  .history-day-name {
+    font-family: var(--font-display);
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--text);
+  }
+  .history-day-pct {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--gold);
+  }
+  .history-bar-bg {
+    height: 4px;
+    background: var(--surface2);
+    border-radius: 99px;
+    overflow: hidden;
+    margin-bottom: 10px;
+  }
+  .history-bar-fg {
+    height: 100%;
+    background: linear-gradient(90deg, var(--gold), var(--green));
+    border-radius: 99px;
+    transition: width 0.6s ease;
+  }
+  .history-task-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 12px;
+    color: var(--text-dim);
+    padding: 3px 0;
+  }
+  .history-task-row span:last-child { color: var(--text); font-weight:500; }
+
+  /* ── WEEKLY SUMMARY MODAL ── */
+  .modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.75);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    z-index: 200;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    padding: 0 0 env(safe-area-inset-bottom,0);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.3s;
+  }
+  .modal-overlay.show {
+    opacity: 1;
+    pointer-events: all;
+  }
+  .modal {
+    background: var(--surface);
+    border: 1px solid rgba(200,169,110,0.2);
+    border-radius: 24px 24px 0 0;
+    width: 100%;
+    max-width: 500px;
+    max-height: 85vh;
+    overflow-y: auto;
+    padding: 28px 24px 40px;
+    transform: translateY(40px);
+    transition: transform 0.3s cubic-bezier(0.4,0,0.2,1);
+  }
+  .modal-overlay.show .modal { transform: translateY(0); }
+
+  .modal-handle {
+    width: 36px;
+    height: 4px;
+    background: rgba(200,169,110,0.3);
+    border-radius: 99px;
+    margin: 0 auto 20px;
+  }
+  .modal-title {
+    font-family: var(--font-display);
+    font-size: 26px;
+    font-weight: 600;
+    color: var(--gold);
+    margin-bottom: 4px;
+  }
+  .modal-sub {
+    font-size: 12px;
+    color: var(--text-dim);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    margin-bottom: 20px;
+  }
+  .modal-total {
+    background: var(--gold-dim);
+    border: 1px solid rgba(200,169,110,0.2);
+    border-radius: var(--radius-sm);
+    padding: 14px 16px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 20px;
+  }
+  .modal-total-label { font-size: 13px; color: var(--text-dim); }
+  .modal-total-val {
+    font-family: var(--font-display);
+    font-size: 28px;
+    font-weight: 600;
+    color: var(--gold);
+  }
+  .modal-close {
+    width: 100%;
+    background: var(--gold);
+    border: none;
+    border-radius: var(--radius-sm);
+    padding: 14px;
+    color: #0f0f1a;
+    font-family: var(--font-body);
+    font-size: 15px;
+    font-weight: 500;
+    cursor: pointer;
+    margin-top: 20px;
+    letter-spacing: 0.04em;
+    box-shadow: 0 4px 20px var(--gold-glow);
+    transition: transform 0.15s;
+  }
+  .modal-close:active { transform: scale(0.97); }
+
+  /* ── SETTINGS ── */
+  .setting-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 14px 0;
+    border-bottom: 1px solid rgba(200,169,110,0.08);
+    font-size: 14px;
+    color: var(--text-dim);
+  }
+  .setting-row:last-child { border-bottom: none; }
+  .setting-val {
+    color: var(--text);
+    font-weight: 500;
+    font-size: 13px;
+  }
+  .danger-btn {
+    width: 100%;
+    background: rgba(224,112,112,0.12);
+    border: 1px solid rgba(224,112,112,0.3);
+    border-radius: var(--radius-sm);
+    padding: 13px;
+    color: var(--red);
+    font-family: var(--font-body);
+    font-size: 14px;
+    cursor: pointer;
+    margin-top: 8px;
+    transition: background 0.2s;
+  }
+  .danger-btn:active { background: rgba(224,112,112,0.22); }
+
+  /* ── TOAST ── */
+  .toast {
+    position: fixed;
+    bottom: 90px;
+    left: 50%;
+    transform: translateX(-50%) translateY(20px);
+    background: var(--surface2);
+    border: 1px solid rgba(200,169,110,0.2);
+    color: var(--text);
+    font-size: 13px;
+    padding: 10px 18px;
+    border-radius: 99px;
+    pointer-events: none;
+    opacity: 0;
+    transition: all 0.3s;
+    white-space: nowrap;
+    z-index: 300;
+  }
+  .toast.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+
+  /* scrollbar */
+  ::-webkit-scrollbar { width: 0; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-inner">
+    <div>
+      <div class="app-title">Planlayıcı</div>
+      <div class="date-label" id="headerDate"></div>
+    </div>
+    <div style="font-size:26px">✦</div>
+  </div>
+</header>
+
+<main>
+
+  <!-- TODAY SCREEN -->
+  <div class="screen active" id="screen-today">
+    <div class="progress-hero">
+      <div class="ring-wrap">
+        <svg width="140" height="140" viewBox="0 0 140 140">
+          <circle class="ring-bg" cx="70" cy="70" r="60"/>
+          <circle class="ring-fg" id="ringFg" cx="70" cy="70" r="60"/>
+        </svg>
+        <div class="ring-text">
+          <div class="ring-pct" id="ringPct">0%</div>
+          <div class="ring-label">Tamamlandı</div>
+        </div>
+      </div>
+      <div class="progress-sub" id="progressSub">0 / 0 görev</div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Bugünün Hedefleri</div>
+      <div class="task-list" id="taskList">
+        <div class="empty"><span class="empty-icon">🌱</span>Henüz hedef eklenmedi.<br>Aşağıdan bir tane ekle!</div>
+      </div>
+      <div class="add-row" style="margin-top:14px">
+        <input class="add-input" id="taskInput" type="text" placeholder="Yeni hedef ekle..." maxlength="60"/>
+        <button class="add-btn" id="addBtn">+</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- HISTORY SCREEN -->
+  <div class="screen" id="screen-history">
+    <div style="margin-bottom:18px">
+      <div style="font-family:var(--font-display);font-size:26px;font-weight:600;color:var(--gold)">Geçmiş</div>
+      <div style="font-size:12px;color:var(--text-dim);letter-spacing:0.06em;text-transform:uppercase;margin-top:2px">Son 7 gün</div>
+    </div>
+    <div id="historyList"></div>
+  </div>
+
+  <!-- SETTINGS SCREEN -->
+  <div class="screen" id="screen-settings">
+    <div style="margin-bottom:18px">
+      <div style="font-family:var(--font-display);font-size:26px;font-weight:600;color:var(--gold)">Ayarlar</div>
+    </div>
+    <div class="card">
+      <div class="card-title">Bilgi</div>
+      <div class="setting-row">
+        <span>Versiyon</span>
+        <span class="setting-val">1.0.0</span>
+      </div>
+      <div class="setting-row">
+        <span>Toplam görev</span>
+        <span class="setting-val" id="statTotal">—</span>
+      </div>
+      <div class="setting-row">
+        <span>Tamamlanan gün</span>
+        <span class="setting-val" id="statDays">—</span>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title">Veri</div>
+      <button class="danger-btn" id="clearTodayBtn">🗑 Bugünkü tikları sıfırla</button>
+      <button class="danger-btn" id="clearAllBtn" style="margin-top:8px">⚠️ Tüm verileri sil</button>
+    </div>
+    <div class="card" style="font-size:12px;color:var(--text-dim);line-height:1.7">
+      <div class="card-title">PWA Kurulumu</div>
+      Tarayıcı menüsünden <strong style="color:var(--text)">"Ana Ekrana Ekle"</strong> seçeneğiyle bu uygulamayı telefonuna kurabilirsin. İnternet bağlantısı olmadan da çalışır!
+    </div>
+  </div>
+
+</main>
+
+<nav>
+  <button class="nav-btn active" data-screen="today">
+    <span class="nav-icon">◎</span>
+    <span>Bugün</span>
+  </button>
+  <button class="nav-btn" data-screen="history">
+    <span class="nav-icon">◷</span>
+    <span>Geçmiş</span>
+  </button>
+  <button class="nav-btn" data-screen="settings">
+    <span class="nav-icon">⊹</span>
+    <span>Ayarlar</span>
+  </button>
+</nav>
+
+<!-- WEEKLY SUMMARY MODAL -->
+<div class="modal-overlay" id="weeklyModal">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div class="modal-title">Haftalık Özet</div>
+    <div class="modal-sub" id="modalWeekLabel"></div>
+    <div class="modal-total">
+      <span class="modal-total-label">Genel tamamlanma</span>
+      <span class="modal-total-val" id="modalTotalPct">—</span>
+    </div>
+    <div id="modalDayList"></div>
+    <button class="modal-close" id="modalCloseBtn">Anladım, devam et →</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ── HELPERS ──
+const $ = id => document.getElementById(id);
+const todayKey = () => new Date().toISOString().slice(0,10);
+const dayNames = ['Pazar','Pazartesi','Salı','Çarşamba','Perşembe','Cuma','Cumartesi'];
+const monthNames = ['Oca','Şub','Mar','Nis','May','Haz','Tem','Ağu','Eyl','Eki','Kas','Ara'];
+
+function formatDate(d) {
+  return `${d.getDate()} ${monthNames[d.getMonth()]} ${d.getFullYear()}, ${dayNames[d.getDay()]}`;
+}
+
+function load(key, def) {
+  try { return JSON.parse(localStorage.getItem(key)) ?? def; } catch { return def; }
+}
+function save(key, val) { localStorage.setItem(key, JSON.stringify(val)); }
+
+function showToast(msg) {
+  const t = $('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2000);
+}
+
+// ── STATE ──
+// tasks: [{id, name}]  — master list
+// dayData: { "YYYY-MM-DD": { checked: [id,...] } }
+let tasks    = load('tasks', []);
+let dayData  = load('dayData', {});
+let lastOpen = load('lastOpen', null);
+const today  = todayKey();
+
+// ── DATE HEADER ──
+$('headerDate').textContent = formatDate(new Date());
+
+// ── RING ──
+const CIRCUMFERENCE = 376;
+function updateRing(pct) {
+  const offset = CIRCUMFERENCE - (pct / 100) * CIRCUMFERENCE;
+  $('ringFg').style.strokeDashoffset = offset;
+  $('ringPct').textContent = Math.round(pct) + '%';
+  const done = getChecked().length;
+  $('progressSub').innerHTML = `<span>${done}</span> / <span>${tasks.length}</span> görev`;
+}
+
+function getChecked() {
+  return (dayData[today]?.checked) || [];
+}
+function isChecked(id) { return getChecked().includes(id); }
+function toggleCheck(id) {
+  if (!dayData[today]) dayData[today] = { checked: [] };
+  const arr = dayData[today].checked;
+  const i = arr.indexOf(id);
+  if (i === -1) arr.push(id); else arr.splice(i, 1);
+  save('dayData', dayData);
+  renderTasks();
+}
+
+// ── TASKS ──
+function renderTasks() {
+  const list = $('taskList');
+  if (!tasks.length) {
+    list.innerHTML = '<div class="empty"><span class="empty-icon">🌱</span>Henüz hedef eklenmedi.<br>Aşağıdan bir tane ekle!</div>';
+    updateRing(0);
+    return;
+  }
+  list.innerHTML = '';
+  tasks.forEach(t => {
+    const checked = isChecked(t.id);
+    const item = document.createElement('div');
+    item.className = 'task-item' + (checked ? ' done' : '');
+
+    const box = document.createElement('div');
+    box.className = 'task-check' + (checked ? ' checked' : '');
+    box.addEventListener('click', () => toggleCheck(t.id));
+
+    const name = document.createElement('div');
+    name.className = 'task-name';
+    name.textContent = t.name;
+
+    const del = document.createElement('button');
+    del.className = 'task-delete';
+    del.textContent = '×';
+    del.addEventListener('click', () => deleteTask(t.id));
+
+    item.append(box, name, del);
+    list.appendChild(item);
+  });
+
+  const done = getChecked().filter(id => tasks.find(t => t.id === id)).length;
+  const pct = tasks.length ? (done / tasks.length) * 100 : 0;
+  updateRing(pct);
+}
+
+function addTask() {
+  const inp = $('taskInput');
+  const name = inp.value.trim();
+  if (!name) return;
+  const id = Date.now().toString(36);
+  tasks.push({ id, name });
+  save('tasks', tasks);
+  inp.value = '';
+  renderTasks();
+  showToast('Hedef eklendi ✦');
+}
+
+function deleteTask(id) {
+  tasks = tasks.filter(t => t.id !== id);
+  save('tasks', tasks);
+  // also remove from dayData
+  Object.keys(dayData).forEach(k => {
+    dayData[k].checked = dayData[k].checked.filter(c => c !== id);
+  });
+  save('dayData', dayData);
+  renderTasks();
+}
+
+$('addBtn').addEventListener('click', addTask);
+$('taskInput').addEventListener('keydown', e => { if (e.key === 'Enter') addTask(); });
+
+// ── HISTORY ──
+function renderHistory() {
+  const list = $('historyList');
+  const days = [];
+  for (let i = 6; i >= 0; i--) {
+    const d = new Date();
+    d.setDate(d.getDate() - i);
+    days.push(d.toISOString().slice(0,10));
+  }
+  const hasSome = days.some(k => dayData[k]);
+  if (!hasSome) {
+    list.innerHTML = '<div class="empty"><span class="empty-icon">📖</span>Henüz geçmiş verisi yok.</div>';
+    return;
+  }
+  list.innerHTML = '';
+  days.reverse().forEach(key => {
+    const d = new Date(key + 'T12:00:00');
+    const checked = (dayData[key]?.checked || []).filter(id => tasks.find(t => t.id === id));
+    const total = tasks.length;
+    const pct = total ? Math.round((checked.length / total) * 100) : 0;
+    const isToday = key === today;
+
+    const div = document.createElement('div');
+    div.className = 'history-day';
+    div.innerHTML = `
+      <div class="history-day-header">
+        <div class="history-day-name">${dayNames[d.getDay()]}${isToday ? ' <span style="font-size:11px;color:var(--gold);font-family:var(--font-body);font-weight:400">bugün</span>' : ''}</div>
+        <div class="history-day-pct">${pct}%</div>
+      </div>
+      <div class="history-bar-bg"><div class="history-bar-fg" style="width:${pct}%"></div></div>
+      ${tasks.map(t => `
+        <div class="history-task-row">
+          <span>${t.name}</span>
+          <span>${(dayData[key]?.checked||[]).includes(t.id) ? '✓' : '—'}</span>
+        </div>
+      `).join('')}
+    `;
+    list.appendChild(div);
+  });
+}
+
+// ── SETTINGS ──
+function renderSettings() {
+  const totalChecked = Object.values(dayData).reduce((s,d) => s + (d.checked?.length||0), 0);
+  const days = Object.keys(dayData).filter(k => (dayData[k]?.checked?.length||0) > 0);
+  $('statTotal').textContent = totalChecked;
+  $('statDays').textContent = days.length;
+}
+
+$('clearTodayBtn').addEventListener('click', () => {
+  if (confirm('Bugünkü tiklar sıfırlansın mı?')) {
+    if (dayData[today]) dayData[today].checked = [];
+    save('dayData', dayData);
+    renderTasks();
+    showToast('Bugünkü tiklar sıfırlandı');
+  }
+});
+$('clearAllBtn').addEventListener('click', () => {
+  if (confirm('TÜM veriler silinsin mi? Bu işlem geri alınamaz!')) {
+    localStorage.clear();
+    location.reload();
+  }
+});
+
+// ── WEEKLY MODAL ──
+function getWeekKey(date) {
+  // Returns "YYYY-Www"
+  const d = new Date(date);
+  d.setHours(12);
+  const day = d.getDay() || 7;
+  d.setDate(d.getDate() + 4 - day);
+  const yearStart = new Date(d.getFullYear(), 0, 1);
+  const weekNo = Math.ceil(((d - yearStart) / 86400000 + 1) / 7);
+  return `${d.getFullYear()}-W${String(weekNo).padStart(2,'0')}`;
+}
+
+function getPrevWeekDays() {
+  const days = [];
+  for (let i = 7; i <= 13; i++) {
+    const d = new Date();
+    d.setDate(d.getDate() - i);
+    days.push(d.toISOString().slice(0,10));
+  }
+  return days.reverse();
+}
+
+function checkWeeklySummary() {
+  const now = new Date();
+  if (now.getDay() !== 1) return; // Only Monday
+  const thisWeek = getWeekKey(now);
+  const shownKey = 'weekShown_' + thisWeek;
+  if (load(shownKey, false)) return;
+
+  const prevDays = getPrevWeekDays();
+  const hasData = prevDays.some(k => dayData[k]);
+  if (!hasData) return;
+
+  // Build modal content
+  const weekStart = new Date(prevDays[0] + 'T12:00:00');
+  const weekEnd   = new Date(prevDays[6] + 'T12:00:00');
+  $('modalWeekLabel').textContent = `${weekStart.getDate()} ${monthNames[weekStart.getMonth()]} — ${weekEnd.getDate()} ${monthNames[weekEnd.getMonth()]} haftası`;
+
+  let totalChecked = 0, totalPossible = 0;
+  const dayListEl = $('modalDayList');
+  dayListEl.innerHTML = '';
+
+  prevDays.forEach(key => {
+    const d = new Date(key + 'T12:00:00');
+    const checked = (dayData[key]?.checked||[]).filter(id => tasks.find(t => t.id === id));
+    const total = tasks.length;
+    const pct = total ? Math.round((checked.length/total)*100) : 0;
+    totalChecked += checked.length;
+    totalPossible += total;
+
+    const div = document.createElement('div');
+    div.className = 'history-day';
+    div.innerHTML = `
+      <div class="history-day-header">
+        <div class="history-day-name">${dayNames[d.getDay()]}</div>
+        <div class="history-day-pct">${pct}%</div>
+      </div>
+      <div class="history-bar-bg"><div class="history-bar-fg" style="width:${pct}%"></div></div>
+      ${tasks.map(t => `
+        <div class="history-task-row">
+          <span>${t.name}</span>
+          <span>${(dayData[key]?.checked||[]).includes(t.id) ? '✓' : '—'}</span>
+        </div>
+      `).join('')}
+    `;
+    dayListEl.appendChild(div);
+  });
+
+  const totalPct = totalPossible ? Math.round((totalChecked/totalPossible)*100) : 0;
+  $('modalTotalPct').textContent = totalPct + '%';
+
+  $('weeklyModal').classList.add('show');
+  $('modalCloseBtn').onclick = () => {
+    $('weeklyModal').classList.remove('show');
+    save(shownKey, true);
+  };
+}
+
+// ── NAV ──
+document.querySelectorAll('.nav-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+    btn.classList.add('active');
+    const scr = $('screen-' + btn.dataset.screen);
+    scr.classList.add('active');
+    if (btn.dataset.screen === 'history') renderHistory();
+    if (btn.dataset.screen === 'settings') renderSettings();
+  });
+});
+
+// ── SAVE DAILY SNAPSHOT ──
+// Save yesterday's data if we haven't yet
+function snapshotYesterday() {
+  if (!lastOpen) return;
+  const yesterday = new Date();
+  yesterday.setDate(yesterday.getDate() - 1);
+  const yKey = yesterday.toISOString().slice(0,10);
+  if (lastOpen < yKey) {
+    // Already done
+  }
+}
+
+save('lastOpen', today);
+
+// ── INIT ──
+renderTasks();
+setTimeout(checkWeeklySummary, 600);
+
+// ── SERVICE WORKER ──
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./service-worker.js')
+      .catch(() => {});
+  });
+}
+</script>
+</body>
+</html>
